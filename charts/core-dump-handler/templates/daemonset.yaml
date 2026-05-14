@@ -15,6 +15,31 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      initContainers:
+      - name: fetch-crictl
+        image: alpine:3.20
+        securityContext:
+          privileged: true
+        command: ["/bin/sh","-ceu"]
+        args:
+          - |
+            ARCH=$(uname -m)
+            case "$ARCH" in
+              x86_64) ARCH=amd64;;
+              aarch64) ARCH=arm64;;
+            esac
+            VER="v1.33.0"
+            TMP=/tmp/crictl.tgz
+            apk update
+            apk add curl
+            curl -L -o "$TMP" "https://github.com/kubernetes-sigs/cri-tools/releases/download/${VER}/crictl-${VER}-linux-${ARCH}.tar.gz"
+            tar -xzf "$TMP" -C /var/mnt/core-dump-handler
+            chmod +x /var/mnt/core-dump-handler/crictl
+            /var/mnt/core-dump-handler/crictl --version
+        volumeMounts:
+        - name: host-volume
+          mountPath:  {{ .Values.daemonset.hostDirectory }}
+          mountPropagation: Bidirectional
       containers:
       - name: coredump-container
         image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag }}
